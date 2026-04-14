@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moodlist — Free AI Playlist</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d12;
+    --surface: #16161f;
+    --surface2: #1e1e2a;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0ede8;
+    --muted: rgba(240,237,232,0.45);
+    --accent: #c8f065;
+    --accent-dim: rgba(200,240,101,0.12);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem 5rem;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none; z-index: 0;
+  }
+  .container { position: relative; z-index: 1; width: 100%; max-width: 640px; }
+
+  header { text-align: center; margin-bottom: 2rem; animation: fadeUp 0.5s ease both; }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 2.8rem; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+  .logo em { font-style: italic; color: var(--accent); }
+  .tagline { font-size: 0.8rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* guide box */
+  .guide {
+    background: var(--surface);
+    border: 1px solid rgba(200,240,101,0.25);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    animation: fadeUp 0.5s 0.05s ease both;
+  }
+  .guide-title { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+  .steps { display: flex; flex-direction: column; gap: 10px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; font-size: 0.83rem; color: var(--muted); line-height: 1.55; }
+  .step-num {
+    background: var(--accent-dim); border: 1px solid rgba(200,240,101,0.3);
+    border-radius: 50%; color: var(--accent); font-size: 0.68rem; font-weight: 500;
+    width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .step a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(200,240,101,0.3); }
+  .step a:hover { border-bottom-color: var(--accent); }
+  code { background: rgba(200,240,101,0.1); color: var(--accent); font-size: 0.78rem; padding: 1px 6px; border-radius: 4px; font-family: monospace; }
+
+  /* api section */
+  .api-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem 1.5rem;
+    margin-bottom: 1.5rem; animation: fadeUp 0.5s 0.1s ease both;
+  }
+  .field-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .api-row { display: flex; gap: 8px; }
+  .api-row input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: monospace;
+    font-size: 0.8rem; padding: 9px 14px; outline: none; transition: border-color 0.2s;
+  }
+  .api-row input:focus { border-color: rgba(200,240,101,0.4); }
+  .save-btn {
+    background: var(--accent-dim); border: 1px solid rgba(200,240,101,0.3);
+    border-radius: 8px; color: var(--accent); font-family: 'DM Sans', sans-serif;
+    font-size: 0.8rem; padding: 9px 18px; cursor: pointer; transition: background 0.2s; white-space: nowrap;
+  }
+  .save-btn:hover { background: rgba(200,240,101,0.2); }
+  .api-status { font-size: 0.75rem; margin-top: 6px; min-height: 16px; }
+  .api-status.ok { color: var(--accent); }
+  .api-status.err { color: #f06565; }
+
+  /* moods */
+  .section-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .moods { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 1.5rem; animation: fadeUp 0.5s 0.15s ease both; }
+  .mood-btn {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 99px; color: var(--muted); cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 0.8rem;
+    padding: 7px 15px; transition: all 0.15s;
+  }
+  .mood-btn:hover, .mood-btn.active {
+    background: var(--accent-dim); border-color: rgba(200,240,101,0.4); color: var(--accent);
+  }
+
+  /* input */
+  .input-area {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem; animation: fadeUp 0.5s 0.2s ease both; transition: border-color 0.2s;
+  }
+  .input-area:focus-within { border-color: rgba(200,240,101,0.3); }
+  .input-area textarea {
+    background: transparent; border: none; color: var(--text);
+    font-family: 'DM Serif Display', serif; font-size: 1.15rem;
+    line-height: 1.55; outline: none; resize: none; width: 100%;
+  }
+  .input-area textarea::placeholder { color: rgba(240,237,232,0.18); font-style: italic; }
+  .input-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .char-count { font-size: 0.73rem; color: var(--muted); }
+  .gen-btn {
+    background: var(--accent); border: none; border-radius: 99px;
+    color: #0d0d12; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; font-weight: 500; padding: 10px 26px; transition: all 0.2s;
+  }
+  .gen-btn:hover { background: #d4f575; transform: translateY(-1px); }
+  .gen-btn:active { transform: translateY(0); }
+  .gen-btn:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; transform: none; }
+
+  /* loading */
+  .loading { display: none; text-align: center; padding: 2.5rem 0; }
+  .loading.show { display: block; }
+  .bars { display: flex; gap: 4px; justify-content: center; margin-bottom: 1rem; }
+  .bar { width: 3px; height: 22px; background: var(--accent); border-radius: 99px; animation: bounce 0.8s ease-in-out infinite; }
+  .bar:nth-child(2){animation-delay:.1s} .bar:nth-child(3){animation-delay:.2s} .bar:nth-child(4){animation-delay:.3s} .bar:nth-child(5){animation-delay:.4s}
+  @keyframes bounce { 0%,100%{transform:scaleY(0.35);opacity:0.35} 50%{transform:scaleY(1);opacity:1} }
+  .loading p { color: var(--muted); font-size: 0.83rem; font-style: italic; }
+
+  /* error */
+  .error { display: none; background: rgba(240,101,101,0.07); border: 1px solid rgba(240,101,101,0.22); border-radius: var(--radius); color: #f09595; font-size: 0.83rem; padding: 1rem 1.25rem; margin-top: 0.75rem; line-height: 1.6; }
+  .error.show { display: block; }
+
+  /* results */
+  .results { display: none; animation: fadeUp 0.4s ease both; }
+  .results.show { display: block; }
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .results-title { font-family: 'DM Serif Display', serif; font-size: 1.05rem; font-style: italic; color: var(--muted); }
+  .copy-btn {
+    background: transparent; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--muted); cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 0.73rem; padding: 6px 14px; transition: all 0.15s;
+  }
+  .copy-btn:hover { border-color: rgba(200,240,101,0.3); color: var(--accent); }
+  .song-list { display: flex; flex-direction: column; gap: 8px; }
+  .song-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.25rem;
+    display: flex; gap: 14px; align-items: flex-start;
+    animation: fadeUp 0.35s ease both;
+  }
+  .song-num { font-family: 'DM Serif Display', serif; font-size: 1.35rem; color: var(--accent); opacity: 0.55; min-width: 26px; line-height: 1; }
+  .song-title { font-size: 0.93rem; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .song-artist { font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; }
+  .song-reason { font-size: 0.78rem; color: rgba(240,237,232,0.5); line-height: 1.5; font-style: italic; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">Mood<em>list</em></div>
+    <div class="tagline">Free AI · No payment needed</div>
+  </header>
+
+  <div class="guide">
+    <div class="guide-title">Get your free Groq API key (1 minute, no card)</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <span>Go to <a href="https://console.groq.com" target="_blank">console.groq.com</a> and sign up free with Google or GitHub</span>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <span>Click <strong style="color:var(--text)">API Keys</strong> in the left menu → <strong style="color:var(--text)">Create API Key</strong></span>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <span>Copy the key (starts with <code>gsk_</code>) and paste it below — done!</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="api-section">
+    <div class="field-label">Groq API Key (free)</div>
+    <div class="api-row">
+      <input type="password" id="apiKey" placeholder="gsk_..." />
+      <button class="save-btn" onclick="saveKey()">Save</button>
+    </div>
+    <div class="api-status" id="apiStatus"></div>
+  </div>
+
+  <div class="section-label" style="animation: fadeUp 0.5s 0.15s ease both;">Quick moods</div>
+  <div class="moods">
+    <button class="mood-btn" onclick="setMood(this,'Happy and euphoric')">Happy</button>
+    <button class="mood-btn" onclick="setMood(this,'Melancholic and nostalgic')">Melancholic</button>
+    <button class="mood-btn" onclick="setMood(this,'High energy, ready to work out')">Energetic</button>
+    <button class="mood-btn" onclick="setMood(this,'Calm and peaceful, Sunday morning')">Calm</button>
+    <button class="mood-btn" onclick="setMood(this,'Deep focus, studying, no distractions')">Focus</button>
+    <button class="mood-btn" onclick="setMood(this,'Romantic evening at home')">Romantic</button>
+    <button class="mood-btn" onclick="setMood(this,'Late night, city lights, introspective')">Late night</button>
+    <button class="mood-btn" onclick="setMood(this,'Road trip, windows down, adventurous')">Road trip</button>
+    <button class="mood-btn" onclick="setMood(this,'Sad and heartbroken')">Heartbreak</button>
+    <button class="mood-btn" onclick="setMood(this,'Party and dancing, fun vibes')">Party</button>
+  </div>
+
+  <div class="input-area">
+    <textarea id="moodInput" rows="3" placeholder="Describe your mood… e.g. feeling nostalgic about summer…" oninput="updateChar()"></textarea>
+    <div class="input-footer">
+      <span class="char-count" id="charCount">0 / 200</span>
+      <button class="gen-btn" id="genBtn" onclick="generate()">Generate playlist</button>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="bars">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    </div>
+    <p>Curating your vibe…</p>
+  </div>
+
+  <div class="error" id="errorBox"></div>
+
+  <div class="results" id="results">
+    <div class="results-header">
+      <div class="results-title" id="resultsTitle">Your playlist</div>
+      <button class="copy-btn" onclick="copyAll()">Copy all</button>
+    </div>
+    <div class="song-list" id="songList"></div>
+  </div>
+
+</div>
+<script>
+let apiKey = localStorage.getItem('moodlist_groq') || '';
+let lastText = '';
+
+if (apiKey) {
+  document.getElementById('apiKey').value = apiKey;
+  document.getElementById('apiStatus').textContent = 'Key loaded.';
+  document.getElementById('apiStatus').className = 'api-status ok';
+}
+
+function saveKey() {
+  const v = document.getElementById('apiKey').value.trim();
+  if (!v.startsWith('gsk_')) {
+    setStatus('Should start with gsk_ — copy it again from console.groq.com', 'err');
+    return;
+  }
+  apiKey = v;
+  localStorage.setItem('moodlist_groq', apiKey);
+  setStatus('Saved! Ready to generate.', 'ok');
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('apiStatus');
+  el.textContent = msg;
+  el.className = 'api-status ' + type;
+}
+
+function setMood(btn, text) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('moodInput').value = text;
+  updateChar();
+}
+
+function updateChar() {
+  document.getElementById('charCount').textContent = document.getElementById('moodInput').value.length + ' / 200';
+}
+
+function show(id) { document.getElementById(id).classList.add('show'); }
+function hide(id) { document.getElementById(id).classList.remove('show'); }
+
+async function generate() {
+  const mood = document.getElementById('moodInput').value.trim();
+  if (!mood) { showErr('Please describe your mood or pick one above.'); return; }
+  if (!apiKey) { showErr('Paste your free Groq API key first. Get one free at console.groq.com — takes 1 minute!'); return; }
+
+  hide('results'); hide('errorBox');
+  show('loading');
+  document.getElementById('genBtn').disabled = true;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + apiKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        temperature: 0.8,
+        max_tokens: 600,
+        messages: [
+          {
+            role: 'system',
+            content: `You are a music curator. When given a mood, you suggest 6 real songs.
+Always respond ONLY with a JSON array, no explanation, no markdown, no code blocks. Just raw JSON like:
+[{"title":"Song Name","artist":"Artist Name","reason":"One sentence why it fits."},...]`
+          },
+          {
+            role: 'user',
+            content: 'Mood: ' + mood
+          }
+        ]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const msg = err?.error?.message || ('API error ' + res.status);
+      throw new Error(msg);
+    }
+
+    const data = await res.json();
+    let raw = data.choices[0].message.content.trim();
+
+    raw = raw.replace(/```json|```/g, '').trim();
+    const start = raw.indexOf('[');
+    const end = raw.lastIndexOf(']');
+    if (start === -1 || end === -1) throw new Error('Could not find song list in response. Try again.');
+    const songs = JSON.parse(raw.slice(start, end + 1));
+
+    if (!songs.length) throw new Error('No songs returned. Try a different mood.');
+
+    renderSongs(songs, mood);
+    lastText = songs.map((s, i) => `${i+1}. ${s.title} — ${s.artist}\n   ${s.reason}`).join('\n\n');
+
+  } catch(e) {
+    showErr(e.message || 'Something went wrong. Try again.');
+  } finally {
+    hide('loading');
+    document.getElementById('genBtn').disabled = false;
+  }
+}
+
+function renderSongs(songs, mood) {
+  document.getElementById('resultsTitle').textContent = 'Playlist for: "' + mood + '"';
+  document.getElementById('songList').innerHTML = songs.map((s, i) => `
+    <div class="song-card" style="animation-delay:${i*0.06}s">
+      <div class="song-num">0${i+1}</div>
+      <div>
+        <div class="song-title">${s.title}</div>
+        <div class="song-artist">${s.artist}</div>
+        <div class="song-reason">${s.reason}</div>
+      </div>
+    </div>`).join('');
+  show('results');
+}
+
+function showErr(msg) {
+  hide('loading');
+  document.getElementById('errorBox').textContent = msg;
+  show('errorBox');
+}
+
+function copyAll() {
+  if (!lastText) return;
+  navigator.clipboard.writeText(lastText).then(() => {
+    const b = document.querySelector('.copy-btn');
+    b.textContent = 'Copied!';
+    setTimeout(() => b.textContent = 'Copy all', 2000);
+  });
+}
+</script>
+</body>
+</html>
